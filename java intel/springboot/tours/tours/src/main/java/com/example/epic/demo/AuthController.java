@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.UUID;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,7 +17,10 @@ public class AuthController {
     @Autowired
     private UserRepository userRepository;
 
-    private BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    @Autowired
+    private SessionRepository sessionRepository;
+
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @PostMapping("/api/auth/register")
     public String registerUser(@RequestParam String email, @RequestParam String password){
@@ -24,9 +28,9 @@ public class AuthController {
             return "Error: Email is already registered!";
         }
 
-        String hashedPassword = passwordEncoder.encode(password);
+        String secureHash = passwordEncoder.encode(password);
 
-        AppUser newUser = new AppUser(email, password, "Free");
+        AppUser newUser = new AppUser(email, secureHash, "Free");
         userRepository.save(newUser);
 
         return "Success! Account created for " + email;
@@ -40,7 +44,11 @@ public class AuthController {
         }
         AppUser user = userOpt.get();
         if (passwordEncoder.matches(password, user.getPassword())){
-            return "Login Successful! Token: MOCK_SECURE_TOKEN_FOR_" + user.getEmail();
+            String secureToken = UUID.randomUUID().toString();
+
+            UserSession session = new UserSession(secureToken, user.getEmail(), 60);
+            sessionRepository.save(session);
+            return "Login Successful! Your Session Token is: " + secureToken;
         }else{
             return "Error: Invalid email or password.";
         }
